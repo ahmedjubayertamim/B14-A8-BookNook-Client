@@ -1,0 +1,124 @@
+
+import { getAuthToken } from "./get-token";
+
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8800";
+
+export interface Book {
+  _id: string;
+  title: string;
+  author: string;
+  description?: string;
+  category: string;
+  isbn?: string;
+  coverImage?: string;
+  publishedYear?: number;
+  totalCopies: number;
+  availableCopies: number;
+  createdAt?: string;
+}
+
+interface ApiResponse<T> {
+  success: boolean;
+  message?: string;
+  data: T;
+}
+
+async function request<T>(
+  endpoint: string,
+  options: RequestInit = {},
+  authenticated = false
+): Promise<T> {
+  const headers = new Headers(options.headers);
+
+  if (options.body) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  if (authenticated) {
+    const token = await getAuthToken();
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
+  const response = await fetch(`${API_URL}${endpoint}`, {
+    ...options,
+    headers,
+    cache: "no-store",
+  });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      result.message ||
+      result.errors?.title ||
+      "Something went wrong."
+    );
+  }
+
+  return result;
+}
+
+// Get all books
+export async function getBooks(search = "") {
+  const params = new URLSearchParams();
+
+  if (search.trim()) {
+    params.set("search", search.trim());
+  }
+
+  const query = params.toString();
+
+  return request<ApiResponse<{
+    books: Book[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }>>(`/api/books${query ? `?${query}` : ""}`);
+}
+
+// Get single book
+export async function getBook(id: string) {
+  return request<ApiResponse<Book>>(`/api/books/${id}`);
+}
+
+// Create book
+export async function createBook(
+  book: Omit<Book, "_id" | "createdAt">
+) {
+  return request<ApiResponse<Book>>(
+    "/api/books",
+    {
+      method: "POST",
+      body: JSON.stringify(book),
+    },
+    true
+  );
+}
+
+// Update book
+export async function updateBook(
+  id: string,
+  book: Partial<Book>
+) {
+  return request<ApiResponse<Book>>(
+    `/api/books/${id}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(book),
+    },
+    true
+  );
+}
+
+// Delete book
+export async function deleteBook(id: string) {
+  return request<ApiResponse<null>>(
+    `/api/books/${id}`,
+    {
+      method: "DELETE",
+    },
+    true
+  );
+}
