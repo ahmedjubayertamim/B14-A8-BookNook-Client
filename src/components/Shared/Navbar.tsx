@@ -1,13 +1,17 @@
 
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   BookOpen,
   Menu,
   LogOut,
+  User,
+  ChevronDown,
   Library,
+  PlusCircle,
   BookMarked,
 } from "lucide-react";
 
@@ -20,22 +24,36 @@ import {
 
 import { authClient } from "@/lib/auth-client";
 
-const navLinks = [
+const publicLinks = [
   { name: "Home", href: "/" },
-  { name: "Browse Books", href: "/books" },
-  { name: "My Books", href: "/my-books" },
-  { name: "My Borrows", href: "/my-borrows" },
+  { name: "Browse Books", href: "/books", icon: Library },
+];
+
+const privateLinks = [
+  { name: "Add Book", href: "/add-book", icon: PlusCircle },
+  { name: "My Books", href: "/my-books", icon: Library },
+  { name: "My Borrows", href: "/my-borrows", icon: BookMarked },
 ];
 
 export default function Navbar() {
   const router = useRouter();
+
   const { data: session, isPending } = authClient.useSession();
+
+  const [profileOpen, setProfileOpen] = useState(false);
+
+  const user = session?.user;
 
   const handleSignout = async () => {
     await authClient.signOut();
+
+    setProfileOpen(false);
     router.push("/");
     router.refresh();
   };
+
+  const userInitial =
+    user?.name?.charAt(0).toUpperCase() || "U";
 
   return (
     <header className="sticky top-0 z-50 border-b border-gray-200 bg-white/95 backdrop-blur">
@@ -53,8 +71,8 @@ export default function Navbar() {
         </Link>
 
         {/* Desktop Navigation */}
-        <div className="hidden items-center gap-8 md:flex">
-          {navLinks.map((link) => (
+        <div className="hidden items-center gap-7 md:flex">
+          {publicLinks.map((link) => (
             <Link
               key={link.name}
               href={link.href}
@@ -63,38 +81,104 @@ export default function Navbar() {
               {link.name}
             </Link>
           ))}
+
+          {!isPending &&
+            user &&
+            privateLinks.map((link) => (
+              <Link
+                key={link.name}
+                href={link.href}
+                className="text-sm font-medium text-gray-600 transition hover:text-amber-700"
+              >
+                {link.name}
+              </Link>
+            ))}
         </div>
 
-        {/* Desktop Actions */}
+        {/* Desktop Authentication */}
         <div className="hidden items-center gap-3 md:flex">
-          {!isPending && (
-            session ? (
-              <Button
-                variant="outline"
-                onClick={handleSignout}
-                className="gap-2"
-              >
-                <LogOut size={16} />
-                Sign Out
-              </Button>
-            ) : (
-              <>
-                <Link
-                  href="/login"
-                  className="rounded-lg px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100"
-                >
-                  Login
-                </Link>
 
-                <Link
-                  href="/register"
-                  className="rounded-lg bg-amber-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-amber-800"
-                >
-                  Get Started
-                </Link>
-              </>
-            )
+          {isPending ? (
+            <div className="h-9 w-24 animate-pulse rounded-lg bg-gray-100" />
+          ) : user ? (
+            <div className="relative">
+
+              <button
+                type="button"
+                onClick={() => setProfileOpen(!profileOpen)}
+                className="flex items-center gap-2 rounded-full border border-gray-200 p-1.5 pr-3 transition hover:bg-gray-50"
+              >
+                {user.image ? (
+                  <img
+                    src={user.image}
+                    alt={user.name || "User"}
+                    className="h-9 w-9 rounded-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-700 font-semibold text-white">
+                    {userInitial}
+                  </div>
+                )}
+
+                <span className="max-w-32 truncate text-sm font-semibold text-gray-800">
+                  {user.name}
+                </span>
+
+                <ChevronDown size={16} />
+              </button>
+
+              {profileOpen && (
+                <div className="absolute right-0 top-14 z-50 w-64 rounded-xl border border-gray-200 bg-white p-3 shadow-xl">
+
+                  <div className="border-b border-gray-100 px-3 py-3">
+                    <p className="font-semibold text-gray-900">
+                      {user.name}
+                    </p>
+
+                    <p className="mt-1 truncate text-xs text-gray-500">
+                      {user.email}
+                    </p>
+                  </div>
+
+                  <Link
+                    href="/"
+                    onClick={() => setProfileOpen(false)}
+                    className="mt-2 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-gray-700 hover:bg-gray-50"
+                  >
+                    <User size={17} />
+                    My Profile
+                  </Link>
+
+                  <button
+                    type="button"
+                    onClick={handleSignout}
+                    className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-red-600 hover:bg-red-50"
+                  >
+                    <LogOut size={17} />
+                    Sign Out
+                  </button>
+
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                className="rounded-lg px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-100"
+              >
+                Login
+              </Link>
+
+              <Link
+                href="/register"
+                className="rounded-lg bg-amber-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-amber-800"
+              >
+                Get Started
+              </Link>
+            </>
           )}
+
         </div>
 
         {/* Mobile Navigation */}
@@ -119,21 +203,66 @@ export default function Navbar() {
                   BookNook
                 </Link>
 
-                <div className="flex flex-col gap-5 border-t pt-6">
-                  {navLinks.map((link) => (
+                <div className="flex flex-col gap-4 border-t pt-6">
+
+                  {publicLinks.map((link) => (
                     <Link
                       key={link.name}
                       href={link.href}
-                      className="font-medium text-gray-700 hover:text-amber-700"
+                      className="font-medium text-gray-700 transition hover:text-amber-700"
                     >
                       {link.name}
                     </Link>
                   ))}
+
+                  {!isPending &&
+                    user &&
+                    privateLinks.map((link) => (
+                      <Link
+                        key={link.name}
+                        href={link.href}
+                        className="font-medium text-gray-700 transition hover:text-amber-700"
+                      >
+                        {link.name}
+                      </Link>
+                    ))}
+
                 </div>
 
                 <div className="flex flex-col gap-3 border-t pt-6">
-                  {!isPending && (
-                    session ? (
+
+                  {isPending ? (
+                    <p className="text-sm text-gray-500">
+                      Loading account...
+                    </p>
+                  ) : user ? (
+                    <>
+                      <div className="flex items-center gap-3 rounded-lg bg-gray-50 p-3">
+
+                        {user.image ? (
+                          <img
+                            src={user.image}
+                            alt={user.name || "User"}
+                            className="h-10 w-10 rounded-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-700 font-semibold text-white">
+                            {userInitial}
+                          </div>
+                        )}
+
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-gray-900">
+                            {user.name}
+                          </p>
+
+                          <p className="truncate text-xs text-gray-500">
+                            {user.email}
+                          </p>
+                        </div>
+
+                      </div>
+
                       <Button
                         variant="outline"
                         onClick={handleSignout}
@@ -142,26 +271,26 @@ export default function Navbar() {
                         <LogOut size={16} />
                         Sign Out
                       </Button>
-                    ) : (
-                      <>
-                        <Link
-                          href="/login"
-                          className="rounded-lg border px-4 py-2.5 text-center font-medium"
-                        >
-                          Login
-                        </Link>
+                    </>
+                  ) : (
+                    <>
+                      <Link
+                        href="/login"
+                        className="rounded-lg border px-4 py-2.5 text-center font-medium"
+                      >
+                        Login
+                      </Link>
 
-                        <Link
-                          href="/register"
-                          className="rounded-lg bg-amber-700 px-4 py-2.5 text-center font-medium text-white"
-                        >
-                          Get Started
-                        </Link>
-                      </>
-                    )
+                      <Link
+                        href="/register"
+                        className="rounded-lg bg-amber-700 px-4 py-2.5 text-center font-medium text-white"
+                      >
+                        Get Started
+                      </Link>
+                    </>
                   )}
-                </div>
 
+                </div>
               </div>
             </SheetContent>
           </Sheet>
