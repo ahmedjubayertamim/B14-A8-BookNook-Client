@@ -37,6 +37,11 @@ async function request<T>(
 
   if (authenticated) {
     const token = await getAuthToken();
+
+    if (!token) {
+      throw new Error("Please login before performing this action.");
+    }
+
     headers.set("Authorization", `Bearer ${token}`);
   }
 
@@ -51,8 +56,8 @@ async function request<T>(
   if (!response.ok) {
     throw new Error(
       result.message ||
-      result.errors?.title ||
-      "Something went wrong."
+        result.errors?.title ||
+        "Something went wrong."
     );
   }
 
@@ -69,18 +74,54 @@ export async function getBooks(search = "") {
 
   const query = params.toString();
 
-  return request<ApiResponse<{
-    books: Book[];
-    total: number;
-    page: number;
-    limit: number;
-    totalPages: number;
-  }>>(`/api/books${query ? `?${query}` : ""}`);
+  return request<
+    ApiResponse<{
+      books: Book[];
+      total: number;
+      page: number;
+      limit: number;
+      totalPages: number;
+    }>
+  >(`/api/books${query ? `?${query}` : ""}`);
 }
 
 // Get single book
 export async function getBook(id: string) {
   return request<ApiResponse<Book>>(`/api/books/${id}`);
+}
+
+// Upload book cover image
+export async function uploadBookImage(file: File) {
+  const token = await getAuthToken();
+
+  if (!token) {
+    throw new Error("Please login before uploading an image.");
+  }
+
+  const formData = new FormData();
+  formData.append("image", file);
+
+  const response = await fetch(`${API_URL}/api/upload/image`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: formData,
+    cache: "no-store",
+  });
+
+  const result = await response.json();
+
+  if (!response.ok || !result.success) {
+    throw new Error(
+      result.message || "Failed to upload book image."
+    );
+  }
+
+  return result as ApiResponse<{
+    imageUrl: string;
+    displayUrl: string;
+  }>;
 }
 
 // Create book
