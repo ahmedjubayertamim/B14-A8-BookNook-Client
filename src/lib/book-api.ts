@@ -124,6 +124,25 @@ export async function uploadBookImage(file: File) {
   }>;
 }
 
+
+ // Get books created by logged-in user
+export async function getMyBooks(
+  page = 1,
+  limit = 10
+) {
+  return request<ApiResponse<{
+    books: Book[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }>>(
+    `/api/books/my-books?page=${page}&limit=${limit}`,
+    {},
+    true
+  );
+}
+
 // Create book
 export async function createBook(
   book: Omit<Book, "_id" | "createdAt">
