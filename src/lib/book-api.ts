@@ -182,3 +182,68 @@ export async function deleteBook(id: string) {
     true
   );
 }
+
+export interface Borrow {
+  _id: string;
+  userId: string;
+  bookId: string;
+  bookTitle: string;
+  status: "borrowed" | "returned";
+  borrowedAt: string;
+  returnedAt: string | null;
+}
+
+export interface BorrowListResponse {
+  borrows: Borrow[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+// Borrow a book
+export async function borrowBook(bookId: string) {
+  return request<ApiResponse<Borrow>>(
+    "/api/borrows",
+    {
+      method: "POST",
+      body: JSON.stringify({ bookId }),
+    },
+    true
+  );
+}
+
+// Get my borrowing history
+export async function getMyBorrows(
+  page = 1,
+  limit = 10
+) {
+  return request<ApiResponse<BorrowListResponse>>(
+    `/api/borrows?page=${page}&limit=${limit}`,
+    {},
+    true
+  );
+}
+
+// Return a borrowed book
+export async function returnBook(id: string) {
+  return request<ApiResponse<null>>(
+    `/api/borrows/${id}`,
+    {
+      method: "DELETE",
+    },
+    true
+  );
+}
+
+// Admin: Get all borrowing records
+export async function getAllBorrows(
+  page = 1,
+  limit = 10
+) {
+  return request<ApiResponse<BorrowListResponse>>(
+    `/api/borrows/admin?page=${page}&limit=${limit}`,
+    {},
+    true
+  );
+}
