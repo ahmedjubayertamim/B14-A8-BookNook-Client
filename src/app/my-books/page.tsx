@@ -156,7 +156,7 @@ export default function MyBooksPage() {
           </div>
 
           <Link
-            href="/books"
+            href="/add-book"
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-amber-700 px-5 py-3 font-semibold text-white transition hover:bg-amber-800"
           >
             <Plus size={19} />
@@ -236,7 +236,7 @@ export default function MyBooksPage() {
 
             {!search && (
               <Link
-                href="/books"
+                href="/add-book"
                 className="mt-6 inline-flex items-center gap-2 rounded-lg bg-amber-700 px-5 py-3 font-semibold text-white hover:bg-amber-800"
               >
                 <Plus size={18} />
