@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+
 import {
   BookOpen,
   LayoutDashboard,
@@ -13,6 +14,7 @@ import {
   ClipboardList,
   ArrowRight,
   Loader2,
+  BookMarked,
 } from "lucide-react";
 
 import { authClient } from "@/lib/auth-client";
@@ -26,6 +28,7 @@ export default function AdminDashboard() {
   const [totalBooks, setTotalBooks] = useState(0);
   const [loadingBooks, setLoadingBooks] = useState(true);
 
+  // Admin authentication
   useEffect(() => {
     if (isPending) return;
 
@@ -39,6 +42,7 @@ export default function AdminDashboard() {
     }
   }, [session, isPending, router]);
 
+  // Load dashboard statistics
   useEffect(() => {
     if (isPending || !session || session.user.role !== "admin") {
       return;
@@ -79,7 +83,9 @@ export default function AdminDashboard() {
           <div>
             <div className="flex items-center gap-2 text-amber-700">
               <LayoutDashboard size={22} />
-              <span className="font-semibold">Administration</span>
+              <span className="font-semibold">
+                Administration
+              </span>
             </div>
 
             <h1 className="mt-3 text-3xl font-bold text-gray-900">
@@ -100,9 +106,12 @@ export default function AdminDashboard() {
         {/* Statistics */}
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
 
+          {/* Total Books */}
           <div className="rounded-xl border bg-white p-6 shadow-sm">
             <div className="flex items-center justify-between">
-              <p className="text-sm text-gray-500">Total Books</p>
+              <p className="text-sm text-gray-500">
+                Total Books
+              </p>
               <BookOpen className="text-amber-700" size={25} />
             </div>
 
@@ -115,13 +124,16 @@ export default function AdminDashboard() {
             </p>
           </div>
 
+          {/* User Management */}
           <div className="rounded-xl border bg-white p-6 shadow-sm">
             <div className="flex items-center justify-between">
-              <p className="text-sm text-gray-500">User Management</p>
+              <p className="text-sm text-gray-500">
+                User Management
+              </p>
               <Users className="text-blue-600" size={25} />
             </div>
 
-            <h2 className="mt-4 text-xl font-semibold">
+            <h2 className="mt-4 text-xl font-semibold text-gray-900">
               Coming Soon
             </h2>
 
@@ -130,24 +142,33 @@ export default function AdminDashboard() {
             </p>
           </div>
 
-          <div className="rounded-xl border bg-white p-6 shadow-sm">
+          {/* Borrow Management */}
+          <Link
+            href="/admin/borrows"
+            className="rounded-xl border bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+          >
             <div className="flex items-center justify-between">
-              <p className="text-sm text-gray-500">Borrow Requests</p>
+              <p className="text-sm text-gray-500">
+                Borrow Management
+              </p>
               <ClipboardList className="text-purple-600" size={25} />
             </div>
 
-            <h2 className="mt-4 text-xl font-semibold">
-              Coming Soon
+            <h2 className="mt-4 text-xl font-semibold text-gray-900">
+              Manage Borrows
             </h2>
 
             <p className="mt-2 text-sm text-gray-500">
-              Review borrowing requests
+              View and monitor borrowing records
             </p>
-          </div>
+          </Link>
 
+          {/* Library Status */}
           <div className="rounded-xl border bg-white p-6 shadow-sm">
             <div className="flex items-center justify-between">
-              <p className="text-sm text-gray-500">Library Status</p>
+              <p className="text-sm text-gray-500">
+                Library Status
+              </p>
               <Library className="text-green-600" size={25} />
             </div>
 
@@ -162,7 +183,7 @@ export default function AdminDashboard() {
 
         </div>
 
-        {/* Management Section */}
+        {/* Library Management */}
         <section className="mt-12">
           <h2 className="mb-6 text-xl font-bold text-gray-900">
             Library Management
@@ -170,6 +191,7 @@ export default function AdminDashboard() {
 
           <div className="grid gap-6 md:grid-cols-2">
 
+            {/* Manage Books */}
             <Link
               href="/books"
               className="group rounded-xl border bg-white p-7 shadow-sm transition hover:-translate-y-1 hover:shadow-md"
@@ -179,9 +201,7 @@ export default function AdminDashboard() {
                   <Library size={28} />
                 </div>
 
-                <ArrowRight
-                  className="text-gray-400 transition group-hover:translate-x-1 group-hover:text-amber-700"
-                />
+                <ArrowRight className="text-gray-400 transition group-hover:translate-x-1 group-hover:text-amber-700" />
               </div>
 
               <h3 className="mt-6 text-xl font-bold text-gray-900">
@@ -194,6 +214,7 @@ export default function AdminDashboard() {
               </p>
             </Link>
 
+            {/* Add New Book */}
             <Link
               href="/books"
               className="group rounded-xl border bg-white p-7 shadow-sm transition hover:-translate-y-1 hover:shadow-md"
@@ -203,9 +224,7 @@ export default function AdminDashboard() {
                   <PlusCircle size={28} />
                 </div>
 
-                <ArrowRight
-                  className="text-gray-400 transition group-hover:translate-x-1 group-hover:text-green-700"
-                />
+                <ArrowRight className="text-gray-400 transition group-hover:translate-x-1 group-hover:text-green-700" />
               </div>
 
               <h3 className="mt-6 text-xl font-bold text-gray-900">
@@ -215,6 +234,29 @@ export default function AdminDashboard() {
               <p className="mt-2 text-sm leading-6 text-gray-500">
                 Add new books with title, author, category,
                 ISBN and available copies.
+              </p>
+            </Link>
+
+            {/* Borrow Management */}
+            <Link
+              href="/admin/borrows"
+              className="group rounded-xl border bg-white p-7 shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+            >
+              <div className="flex items-center justify-between">
+                <div className="rounded-xl bg-purple-100 p-3 text-purple-700">
+                  <BookMarked size={28} />
+                </div>
+
+                <ArrowRight className="text-gray-400 transition group-hover:translate-x-1 group-hover:text-purple-700" />
+              </div>
+
+              <h3 className="mt-6 text-xl font-bold text-gray-900">
+                Borrow Management
+              </h3>
+
+              <p className="mt-2 text-sm leading-6 text-gray-500">
+                View borrowing history, monitor return status
+                and manage library borrowing records.
               </p>
             </Link>
 

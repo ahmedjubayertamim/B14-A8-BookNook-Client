@@ -1,9 +1,10 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { authClient } from "@/lib/auth-client";
 import { getBook, updateBook, Book } from "@/lib/book-api";
 
 interface BookForm {
@@ -34,50 +35,56 @@ export default function EditBookPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const id = params.id;
+  const { data: session, isPending: sessionPending } = authClient.useSession();
 
+  const [book, setBook] = useState<Book | null>(null);
   const [form, setForm] = useState<BookForm>(initialForm);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const loadBook = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError("");
-
-      const response = await getBook(id);
-      const book: Book = response.data;
-
-      setForm({
-        title: book.title,
-        author: book.author,
-        category: book.category,
-        isbn: book.isbn || "",
-        description: book.description || "",
-        coverImage: book.coverImage || "",
-        publishedYear: book.publishedYear
-          ? String(book.publishedYear)
-          : "",
-        totalCopies: book.totalCopies,
-        availableCopies: book.availableCopies,
-      });
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Failed to load book."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-
   useEffect(() => {
-    if (id) {
-      void loadBook();
-    }
-  }, [id, loadBook]);
+    if (!id) return;
+
+    let active = true;
+
+    getBook(id)
+      .then((response) => {
+        if (!active) return;
+
+        const loadedBook: Book = response.data;
+        setBook(loadedBook);
+        setForm({
+          title: loadedBook.title,
+          author: loadedBook.author,
+          category: loadedBook.category,
+          isbn: loadedBook.isbn || "",
+          description: loadedBook.description || "",
+          coverImage: loadedBook.coverImage || "",
+          publishedYear: loadedBook.publishedYear
+            ? String(loadedBook.publishedYear)
+            : "",
+          totalCopies: loadedBook.totalCopies,
+          availableCopies: loadedBook.availableCopies,
+        });
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Failed to load book."
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [id]);
 
   const handleChange = (
     e: React.ChangeEvent<
@@ -140,10 +147,27 @@ export default function EditBookPage() {
     }
   };
 
-  if (loading) {
+  if (loading || sessionPending) {
     return (
       <main className="mx-auto max-w-4xl px-6 py-20 text-center">
         Loading book information...
+      </main>
+    );
+  }
+
+  if (!session) {
+    return (
+      <main className="mx-auto max-w-4xl px-6 py-20 text-center">
+        <h1 className="text-2xl font-bold">Login Required</h1>
+        <p className="mt-3 text-gray-600">
+          Log in to manage this book.
+        </p>
+        <Link
+          href="/login"
+          className="mt-6 inline-block rounded-lg bg-indigo-600 px-6 py-3 text-white"
+        >
+          Log In
+        </Link>
       </main>
     );
   }
@@ -162,6 +186,27 @@ export default function EditBookPage() {
           className="mt-6 inline-block rounded-lg bg-indigo-600 px-6 py-3 text-white"
         >
           Back to Books
+        </Link>
+      </main>
+    );
+  }
+
+  if (
+    book &&
+    session.user.role !== "admin" &&
+    session.user.id !== book.createdBy
+  ) {
+    return (
+      <main className="mx-auto max-w-4xl px-6 py-20 text-center">
+        <h1 className="text-2xl font-bold">Access Denied</h1>
+        <p className="mt-3 text-gray-600">
+          Only the book owner or an administrator can edit this book.
+        </p>
+        <Link
+          href={`/books/${id}`}
+          className="mt-6 inline-block rounded-lg bg-indigo-600 px-6 py-3 text-white"
+        >
+          Back to Book Details
         </Link>
       </main>
     );

@@ -4,6 +4,10 @@ import { getAuthToken } from "./get-token";
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8800";
 
+// ==============================
+// BOOK TYPES
+// ==============================
+
 export interface Book {
   _id: string;
   title: string;
@@ -15,14 +19,23 @@ export interface Book {
   publishedYear?: number;
   totalCopies: number;
   availableCopies: number;
+  createdBy?: string;
   createdAt?: string;
 }
+
+// ==============================
+// API RESPONSE
+// ==============================
 
 interface ApiResponse<T> {
   success: boolean;
   message?: string;
   data: T;
 }
+
+// ==============================
+// COMMON API REQUEST
+// ==============================
 
 async function request<T>(
   endpoint: string,
@@ -31,7 +44,10 @@ async function request<T>(
 ): Promise<T> {
   const headers = new Headers(options.headers);
 
-  if (options.body) {
+  if (
+    options.body &&
+    !(options.body instanceof FormData)
+  ) {
     headers.set("Content-Type", "application/json");
   }
 
@@ -39,7 +55,9 @@ async function request<T>(
     const token = await getAuthToken();
 
     if (!token) {
-      throw new Error("Please login before performing this action.");
+      throw new Error(
+        "Please login before performing this action."
+      );
     }
 
     headers.set("Authorization", `Bearer ${token}`);
@@ -64,12 +82,24 @@ async function request<T>(
   return result;
 }
 
-// Get all books
-export async function getBooks(search = "") {
+// ==============================
+// BOOK API
+// ==============================
+
+// Get all books with search and category filter
+
+export async function getBooks(
+  search = "",
+  category = ""
+) {
   const params = new URLSearchParams();
 
   if (search.trim()) {
     params.set("search", search.trim());
+  }
+
+  if (category.trim()) {
+    params.set("category", category.trim());
   }
 
   const query = params.toString();
@@ -85,36 +115,46 @@ export async function getBooks(search = "") {
   >(`/api/books${query ? `?${query}` : ""}`);
 }
 
-// Get single book
+// Get single book by ID
+
 export async function getBook(id: string) {
-  return request<ApiResponse<Book>>(`/api/books/${id}`);
+  return request<ApiResponse<Book>>(
+    `/api/books/${id}`
+  );
 }
 
 // Upload book cover image
+
 export async function uploadBookImage(file: File) {
   const token = await getAuthToken();
 
   if (!token) {
-    throw new Error("Please login before uploading an image.");
+    throw new Error(
+      "Please login before uploading an image."
+    );
   }
 
   const formData = new FormData();
   formData.append("image", file);
 
-  const response = await fetch(`${API_URL}/api/upload/image`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-    body: formData,
-    cache: "no-store",
-  });
+  const response = await fetch(
+    `${API_URL}/api/upload/image`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      body: formData,
+      cache: "no-store",
+    }
+  );
 
   const result = await response.json();
 
   if (!response.ok || !result.success) {
     throw new Error(
-      result.message || "Failed to upload book image."
+      result.message ||
+        "Failed to upload book image."
     );
   }
 
@@ -124,19 +164,21 @@ export async function uploadBookImage(file: File) {
   }>;
 }
 
+// Get books created by logged-in user
 
- // Get books created by logged-in user
 export async function getMyBooks(
   page = 1,
   limit = 10
 ) {
-  return request<ApiResponse<{
-    books: Book[];
-    total: number;
-    page: number;
-    limit: number;
-    totalPages: number;
-  }>>(
+  return request<
+    ApiResponse<{
+      books: Book[];
+      total: number;
+      page: number;
+      limit: number;
+      totalPages: number;
+    }>
+  >(
     `/api/books/my-books?page=${page}&limit=${limit}`,
     {},
     true
@@ -144,6 +186,7 @@ export async function getMyBooks(
 }
 
 // Create book
+
 export async function createBook(
   book: Omit<Book, "_id" | "createdAt">
 ) {
@@ -158,6 +201,7 @@ export async function createBook(
 }
 
 // Update book
+
 export async function updateBook(
   id: string,
   book: Partial<Book>
@@ -173,6 +217,7 @@ export async function updateBook(
 }
 
 // Delete book
+
 export async function deleteBook(id: string) {
   return request<ApiResponse<null>>(
     `/api/books/${id}`,
@@ -183,11 +228,19 @@ export async function deleteBook(id: string) {
   );
 }
 
+// ==============================
+// BORROW TYPES
+// ==============================
+
 export interface Borrow {
   _id: string;
   userId: string;
   bookId: string;
   bookTitle: string;
+
+  studentName?: string;
+  studentEmail?: string;
+
   status: "borrowed" | "returned";
   borrowedAt: string;
   returnedAt: string | null;
@@ -201,7 +254,12 @@ export interface BorrowListResponse {
   totalPages: number;
 }
 
+// ==============================
+// BORROW API
+// ==============================
+
 // Borrow a book
+
 export async function borrowBook(bookId: string) {
   return request<ApiResponse<Borrow>>(
     "/api/borrows",
@@ -214,11 +272,14 @@ export async function borrowBook(bookId: string) {
 }
 
 // Get my borrowing history
+
 export async function getMyBorrows(
   page = 1,
   limit = 10
 ) {
-  return request<ApiResponse<BorrowListResponse>>(
+  return request<
+    ApiResponse<BorrowListResponse>
+  >(
     `/api/borrows?page=${page}&limit=${limit}`,
     {},
     true
@@ -226,6 +287,7 @@ export async function getMyBorrows(
 }
 
 // Return a borrowed book
+
 export async function returnBook(id: string) {
   return request<ApiResponse<null>>(
     `/api/borrows/${id}`,
@@ -236,13 +298,35 @@ export async function returnBook(id: string) {
   );
 }
 
-// Admin: Get all borrowing records
+// ==============================
+// ADMIN BORROW API
+// ==============================
+
+// Get all borrowing records
+
 export async function getAllBorrows(
   page = 1,
-  limit = 10
+  limit = 10,
+  search = "",
+  status = ""
 ) {
-  return request<ApiResponse<BorrowListResponse>>(
-    `/api/borrows/admin?page=${page}&limit=${limit}`,
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+
+  if (search.trim()) {
+    params.set("search", search.trim());
+  }
+
+  if (status) {
+    params.set("status", status);
+  }
+
+  return request<
+    ApiResponse<BorrowListResponse>
+  >(
+    `/api/borrows/admin?${params.toString()}`,
     {},
     true
   );

@@ -33,23 +33,24 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
   },
-plugins: [
-  admin({
-    defaultRole: "user",
-    adminRoles: ["admin"],
-  }),
 
-  jwt({
-    jwt: {
-      definePayload: ({ user }) => ({
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        role: user.role,
-      }),
-    },
-  }),
-],
+  plugins: [
+    admin({
+      defaultRole: "user",
+      adminRoles: ["admin"],
+    }),
+
+    jwt({
+      jwt: {
+        definePayload: ({ user }) => ({
+          sub: user.id,
+          email: user.email,
+          name: user.name,
+          role: user.role,
+        }),
+      },
+    }),
+  ],
 
   session: {
     cookieCache: {
