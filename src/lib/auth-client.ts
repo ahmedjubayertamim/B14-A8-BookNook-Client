@@ -1,4 +1,3 @@
-
 import { createAuthClient } from "better-auth/react";
 import {
   adminClient,
@@ -10,6 +9,5 @@ export const authClient = createAuthClient({
     adminClient(),
     jwtClient(),
   ],
-
   baseURL: process.env.NEXT_PUBLIC_BETTER_AUTH_URL,
 });

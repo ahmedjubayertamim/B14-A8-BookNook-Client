@@ -3,6 +3,7 @@ import { betterAuth } from "better-auth";
 import { MongoClient } from "mongodb";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { admin, jwt } from "better-auth/plugins";
+import nodemailer from "nodemailer";
 
 const uri = process.env.MONGODB_URI;
 const dbName = process.env.DB_NAME;
@@ -32,6 +33,46 @@ export const auth = betterAuth({
 
   emailAndPassword: {
     enabled: true,
+    resetPasswordTokenExpiresIn: 60 * 60,
+    revokeSessionsOnPasswordReset: true,
+    sendResetPassword: async ({ user, url }) => {
+      try {
+        const host = process.env.SMTP_HOST?.trim();
+        const port = Number(process.env.SMTP_PORT);
+        const username = process.env.SMTP_USER;
+        const password = process.env.SMTP_PASS;
+        const from = process.env.SMTP_FROM?.trim();
+
+        if (
+          !host ||
+          !Number.isInteger(port) ||
+          port < 1 ||
+          port > 65535 ||
+          !username ||
+          !password ||
+          !from
+        ) {
+          throw new Error("SMTP settings are incomplete.");
+        }
+
+        const transporter = nodemailer.createTransport({
+          host,
+          port,
+          secure: port === 465,
+          auth: { user: username, pass: password },
+        });
+
+        await transporter.sendMail({
+          from,
+          to: user.email,
+          subject: "Reset your BookNook password",
+          text: `We received a request to reset your BookNook password.\n\nUse the link below to choose a new password. This link expires in one hour.\n\n${url}\n\nIf you did not request this change, you can ignore this email.`,
+        });
+      } catch {
+        // Keep reset-request responses indistinguishable for known and unknown accounts.
+        console.error("Password reset email delivery failed.");
+      }
+    },
   },
 
   plugins: [
@@ -51,6 +92,13 @@ export const auth = betterAuth({
       },
     }),
   ],
+
+socialProviders: {
+  google: {
+    clientId: process.env.GOOGLE_CLIENT_ID!,
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+  },
+},
 
   session: {
     cookieCache: {
