@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { toast } from "sonner";
 
 function ResetPasswordForm() {
   const router = useRouter();
@@ -33,13 +34,21 @@ function ResetPasswordForm() {
 
     setError("");
 
-    if (newPassword.length < 8) {
-      setError("Your password must be at least 8 characters long.");
+    if (
+      newPassword.length < 6 ||
+      !/[A-Z]/.test(newPassword) ||
+      !/[a-z]/.test(newPassword)
+    ) {
+      const message =
+        "Use at least 6 characters, including one uppercase and one lowercase letter.";
+      setError(message);
+      toast.error(message);
       return;
     }
 
     if (newPassword !== confirmPassword) {
       setError("The passwords do not match.");
+      toast.error("The passwords do not match.");
       return;
     }
 
@@ -55,14 +64,17 @@ function ResetPasswordForm() {
         setError(
           "This reset link is invalid or has expired. Request a new password reset link."
         );
+        toast.error("This reset link is invalid or has expired.");
         return;
       }
 
       setSuccess(true);
+      toast.success("Your password has been reset.");
     } catch {
       setError(
         "We could not reset your password. The link may be invalid or expired; request a new one and try again."
       );
+      toast.error("We could not reset your password. Request a new link and try again.");
     } finally {
       setLoading(false);
     }
@@ -116,7 +128,7 @@ function ResetPasswordForm() {
                   name="newPassword"
                   type="password"
                   required
-                  minLength={8}
+                  minLength={6}
                   autoComplete="new-password"
                   value={newPassword}
                   onChange={(event) => setNewPassword(event.target.value)}
@@ -136,7 +148,7 @@ function ResetPasswordForm() {
                   name="confirmPassword"
                   type="password"
                   required
-                  minLength={8}
+                  minLength={6}
                   autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(event) => setConfirmPassword(event.target.value)}

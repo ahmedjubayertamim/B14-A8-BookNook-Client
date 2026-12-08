@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
+import { toast } from "sonner";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -38,26 +39,39 @@ export default function RegisterPage() {
 
     const name = String(formData.get("name") || "");
     const email = String(formData.get("email") || "");
+    const image = String(formData.get("image") || "").trim();
     const password = String(formData.get("password") || "");
+
+    if (password.length < 6 || !/[A-Z]/.test(password) || !/[a-z]/.test(password)) {
+      const message =
+        "Use at least 6 characters, including one uppercase and one lowercase letter.";
+      setErrorMessage(message);
+      toast.error(message);
+      setLoading(false);
+      return;
+    }
 
     try {
       const { data, error } = await authClient.signUp.email({
         name,
         email,
+        image: image || undefined,
         password,
       });
 
       if (error) {
         setErrorMessage(error.message || "Registration failed.");
+        toast.error(error.message || "Registration failed.");
         return;
       }
 
       if (data) {
-        router.push("/");
-        router.refresh();
+        toast.success("Account created. Sign in to continue.");
+        router.replace("/login?registered=success");
       }
     } catch {
       setErrorMessage("Something went wrong. Please try again.");
+      toast.error("Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -75,10 +89,12 @@ export default function RegisterPage() {
 
       if (error) {
         setErrorMessage(error.message || "Google registration failed.");
+        toast.error(error.message || "Google registration failed.");
         setGoogleLoading(false);
       }
     } catch {
       setErrorMessage("Unable to connect with Google.");
+      toast.error("Unable to connect with Google.");
       setGoogleLoading(false);
     }
   };
@@ -130,15 +146,30 @@ export default function RegisterPage() {
             </div>
 
             <div className="space-y-2">
+              <Label htmlFor="image">Photo URL</Label>
+              <Input
+                name="image"
+                id="image"
+                type="url"
+                placeholder="https://example.com/photo.jpg"
+                autoComplete="url"
+              />
+            </div>
+
+            <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
               <Input
                 name="password"
                 id="password"
                 type="password"
                 placeholder="Create a password"
-                minLength={8}
+                minLength={6}
+                autoComplete="new-password"
                 required
               />
+              <p className="text-xs text-gray-500">
+                At least 6 characters, with uppercase and lowercase letters.
+              </p>
             </div>
 
             <Button

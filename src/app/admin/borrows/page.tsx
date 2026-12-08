@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 
 import { authClient } from "@/lib/auth-client";
+import { getLoginRedirectUrl } from "@/lib/auth-navigation";
 import {
   getAllBorrows,
   Borrow,
@@ -71,7 +72,7 @@ export default function AdminBorrowsPage() {
     if (isPending) return;
 
     if (!session) {
-      router.replace("/login");
+      router.replace(getLoginRedirectUrl("/admin/borrows"));
       return;
     }
 
@@ -90,12 +91,41 @@ export default function AdminBorrowsPage() {
       return;
     }
 
-    void loadBorrows();
-  }, [isPending, session, loadBorrows]);
+    let active = true;
+    getAllBorrows(
+      page,
+      10,
+      search,
+      status === "all" ? "" : status
+    )
+      .then((response) => {
+        if (!active) return;
+        setBorrows(response.data.borrows);
+        setTotal(response.data.total);
+        setTotalPages(response.data.totalPages || 1);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Failed to load borrowing records."
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isPending, session, page, search, status]);
 
   const handleSearch = (
     value: string
   ) => {
+    setLoading(true);
+    setError("");
     setSearch(value);
     setPage(1);
   };
@@ -103,6 +133,8 @@ export default function AdminBorrowsPage() {
   const handleStatusChange = (
     value: string
   ) => {
+    setLoading(true);
+    setError("");
     setStatus(value);
     setPage(1);
   };

@@ -3,7 +3,6 @@
 
 import {
   Suspense,
-  useCallback,
   useEffect,
   useState,
 } from "react";
@@ -38,57 +37,73 @@ const categories = [
 // ==============================
 
 function BooksPageContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
+  const initialSearch = searchParams.get("q") || "";
+  const initialCategory = searchParams.get("category") || "";
+
+  return (
+    <BooksPageResults
+      key={`${initialSearch}\u0000${initialCategory}`}
+      initialSearch={initialSearch}
+      initialCategory={initialCategory}
+    />
+  );
+}
+
+function BooksPageResults({
+  initialSearch,
+  initialCategory,
+}: {
+  initialSearch: string;
+  initialCategory: string;
+}) {
+  const router = useRouter();
 
   const [books, setBooks] = useState<Book[]>([]);
-  const [search, setSearch] = useState("");
-  const [selectedCategory, setSelectedCategory] =
-    useState("");
+  const [search, setSearch] = useState(initialSearch);
+  const [selectedCategory, setSelectedCategory] = useState(initialCategory);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Load books
-  const loadBooks = useCallback(
-    async (query = "", category = "") => {
-      try {
-        setLoading(true);
-        setError("");
-
-        const response = await getBooks(
-          query,
-          category
-        );
-
-        setBooks(response.data.books);
-      } catch (err) {
-        setBooks([]);
-
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Failed to load books."
-        );
-      } finally {
-        setLoading(false);
-      }
-    },
-    []
-  );
+  const loadBooks = async (query = "", category = "") => {
+    try {
+      setLoading(true);
+      setError("");
+      const response = await getBooks(query, category);
+      setBooks(response.data.books);
+    } catch (err) {
+      setBooks([]);
+      setError(
+        err instanceof Error ? err.message : "Failed to load books."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
 
   // Read URL parameters
   useEffect(() => {
-    const category =
-      searchParams.get("category") || "";
+    let active = true;
+    getBooks(initialSearch, initialCategory)
+      .then((response) => {
+        if (active) setBooks(response.data.books);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setBooks([]);
+        setError(
+          err instanceof Error ? err.message : "Failed to load books."
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
-    const query = searchParams.get("q") || "";
-
-    setSelectedCategory(category);
-    setSearch(query);
-
-    void loadBooks(query, category);
-  }, [searchParams, loadBooks]);
+    return () => {
+      active = false;
+    };
+  }, [initialSearch, initialCategory]);
 
   // Update URL
   const updateURL = (
@@ -119,8 +134,8 @@ function BooksPageContent() {
     e.preventDefault();
 
     updateURL(search, selectedCategory);
-
-    void loadBooks(search, selectedCategory);
+    setLoading(true);
+    setError("");
   };
 
   // Category filter
@@ -132,8 +147,8 @@ function BooksPageContent() {
     setSelectedCategory(category);
 
     updateURL(search, category);
-
-    void loadBooks(search, category);
+    setLoading(true);
+    setError("");
   };
 
   // Clear filters
@@ -142,8 +157,8 @@ function BooksPageContent() {
     setSelectedCategory("");
 
     router.replace("/books", { scroll: false });
-
-    void loadBooks("", "");
+    setLoading(true);
+    setError("");
   };
 
   return (

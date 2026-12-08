@@ -5,7 +5,9 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { getLoginRedirectUrl } from "@/lib/auth-navigation";
 import { getBook, updateBook, Book } from "@/lib/book-api";
+import { toast } from "sonner";
 
 interface BookForm {
   title: string;
@@ -45,7 +47,12 @@ export default function EditBookPage() {
   const [success, setSuccess] = useState("");
 
   useEffect(() => {
-    if (!id) return;
+    if (!id || sessionPending) return;
+
+    if (!session) {
+      router.replace(getLoginRedirectUrl(`/books/${id}/edit`));
+      return;
+    }
 
     let active = true;
 
@@ -84,7 +91,7 @@ export default function EditBookPage() {
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, router, session, sessionPending]);
 
   const handleChange = (
     e: React.ChangeEvent<
@@ -133,41 +140,24 @@ export default function EditBookPage() {
       });
 
       setSuccess("Book updated successfully!");
+      toast.success("Book updated successfully.");
 
       router.push(`/books/${id}`);
       router.refresh();
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Failed to update book."
-      );
+      const errorMessage =
+        err instanceof Error ? err.message : "Failed to update book.";
+      setError(errorMessage);
+      toast.error(errorMessage);
     } finally {
       setSaving(false);
     }
   };
 
-  if (loading || sessionPending) {
+  if (loading || sessionPending || !session) {
     return (
       <main className="mx-auto max-w-4xl px-6 py-20 text-center">
         Loading book information...
-      </main>
-    );
-  }
-
-  if (!session) {
-    return (
-      <main className="mx-auto max-w-4xl px-6 py-20 text-center">
-        <h1 className="text-2xl font-bold">Login Required</h1>
-        <p className="mt-3 text-gray-600">
-          Log in to manage this book.
-        </p>
-        <Link
-          href="/login"
-          className="mt-6 inline-block rounded-lg bg-indigo-600 px-6 py-3 text-white"
-        >
-          Log In
-        </Link>
       </main>
     );
   }

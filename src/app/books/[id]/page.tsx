@@ -6,6 +6,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { getLoginRedirectUrl } from "@/lib/auth-navigation";
+import { toast } from "sonner";
 
 import {
   borrowBook,
@@ -33,6 +35,9 @@ export default function BookDetailsPage() {
 
   const [confirmBorrow, setConfirmBorrow] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [returnDate, setReturnDate] = useState("");
+  const [returnDateMin, setReturnDateMin] = useState("");
+  const [returnDateMax, setReturnDateMax] = useState("");
 
   // Check Book Ownership
   const currentUserId = session?.user?.id
@@ -55,9 +60,6 @@ export default function BookDetailsPage() {
   // Load Book Details
   const loadBook = useCallback(async () => {
     try {
-      setLoading(true);
-      setError("");
-
       const response = await getBook(id);
 
       setBook(response.data);
@@ -75,10 +77,35 @@ export default function BookDetailsPage() {
   }, [id]);
 
   useEffect(() => {
-    if (!id) return;
+    if (!id || sessionPending) return;
 
-    void loadBook();
-  }, [id, loadBook]);
+    if (!session) {
+      router.replace(getLoginRedirectUrl(`/books/${id}`));
+      return;
+    }
+
+    let active = true;
+    getBook(id)
+      .then((response) => {
+        if (active) setBook(response.data);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setBook(null);
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Failed to load book details."
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [id, router, session, sessionPending]);
 
   // Borrow Book
   const handleBorrow = async () => {
@@ -91,14 +118,16 @@ export default function BookDetailsPage() {
       setError("");
       setMessage("");
 
-      const response = await borrowBook(id);
+      const response = await borrowBook(id, returnDate);
 
       setConfirmBorrow(false);
 
       setMessage(
         response.message || "Book borrowed successfully."
       );
+      toast.success(response.message || "Book borrowed successfully.");
 
+      setLoading(true);
       await loadBook();
     } catch (err) {
       setConfirmBorrow(false);
@@ -108,6 +137,7 @@ export default function BookDetailsPage() {
           ? err.message
           : "Failed to borrow book."
       );
+      toast.error(err instanceof Error ? err.message : "Failed to borrow book.");
     } finally {
       setBorrowing(false);
     }
@@ -130,12 +160,14 @@ export default function BookDetailsPage() {
 
       router.replace("/books");
       router.refresh();
+      toast.success("Book deleted successfully.");
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
           : "Failed to delete book."
       );
+      toast.error(err instanceof Error ? err.message : "Failed to delete book.");
 
       setConfirmDelete(false);
       setDeleting(false);
@@ -143,7 +175,7 @@ export default function BookDetailsPage() {
   };
 
   // Loading
-  if (loading || sessionPending) {
+  if (loading || sessionPending || !session) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-gray-50">
         <div className="text-center">
@@ -253,6 +285,18 @@ export default function BookDetailsPage() {
             By {book.author}
           </p>
 
+          <div className="mt-4 rounded-lg bg-amber-50 p-4">
+            <p className="text-sm font-semibold text-gray-800">Added by</p>
+            <p className="mt-1 text-sm text-gray-700">
+              {book.createdByName || "BookNook member"}
+            </p>
+            {book.createdByEmail && (
+              <p className="mt-1 text-sm text-gray-500">
+                {book.createdByEmail}
+              </p>
+            )}
+          </div>
+
           <div className="my-7 border-t" />
 
           {/* Description */}
@@ -331,6 +375,21 @@ export default function BookDetailsPage() {
                 type="button"
                 onClick={() => {
                   setError("");
+                  const tomorrow = new Date();
+                  tomorrow.setDate(tomorrow.getDate() + 1);
+                  const suggested = new Date();
+                  suggested.setDate(suggested.getDate() + 7);
+                  const latest = new Date();
+                  latest.setDate(latest.getDate() + 30);
+                  const toInputDate = (date: Date) => {
+                    const year = date.getFullYear();
+                    const month = String(date.getMonth() + 1).padStart(2, "0");
+                    const day = String(date.getDate()).padStart(2, "0");
+                    return `${year}-${month}-${day}`;
+                  };
+                  setReturnDateMin(toInputDate(tomorrow));
+                  setReturnDateMax(toInputDate(latest));
+                  setReturnDate(toInputDate(suggested));
                   setConfirmBorrow(true);
                 }}
                 disabled={
@@ -341,19 +400,9 @@ export default function BookDetailsPage() {
                 {borrowing
                   ? "Borrowing..."
                   : book.availableCopies < 1
-                    ? "Unavailable"
+                    ? "Not Available"
                     : "Borrow This Book"}
               </button>
-            )}
-
-            {/* Guest Login */}
-            {!session && (
-              <Link
-                href="/login"
-                className="rounded-lg bg-amber-700 px-6 py-3 font-medium text-white transition hover:bg-amber-800"
-              >
-                Log in to Borrow
-              </Link>
             )}
 
             {/* Edit and Delete - Owner or Admin Only */}
@@ -408,6 +457,28 @@ export default function BookDetailsPage() {
               Borrow &quot;{book.title}&quot;? One available copy will be reserved for you.
             </p>
 
+            <div className="mt-5">
+              <label
+                htmlFor="return-date"
+                className="mb-2 block text-sm font-medium text-gray-800"
+              >
+                Return by
+              </label>
+              <input
+                id="return-date"
+                type="date"
+                required
+                min={returnDateMin}
+                max={returnDateMax}
+                value={returnDate}
+                onChange={(event) => setReturnDate(event.target.value)}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2.5 focus:border-amber-600 focus:outline-none"
+              />
+              <p className="mt-1 text-xs text-gray-500">
+                Choose a return date within 30 days.
+              </p>
+            </div>
+
             <div className="mt-6 flex justify-end gap-3">
 
               <button
@@ -423,7 +494,7 @@ export default function BookDetailsPage() {
                 type="button"
                 onClick={() => void handleBorrow()}
                 disabled={
-                  borrowing || book.availableCopies < 1
+                  borrowing || book.availableCopies < 1 || !returnDate
                 }
                 className="rounded-lg bg-amber-700 px-4 py-2 font-medium text-white hover:bg-amber-800 disabled:opacity-50"
               >

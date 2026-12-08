@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, BookPlus, Loader2, Upload } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { createBook, uploadBookImage } from "@/lib/book-api";
+import { getLoginRedirectUrl } from "@/lib/auth-navigation";
+import { toast } from "sonner";
 
 const categories = [
   "Fiction",
@@ -13,9 +15,6 @@ const categories = [
   "History",
   "Kids",
   "Others",
-  "Technology",
-  "Biography",
-  "Education",
 ];
 
 interface BookForm {
@@ -54,6 +53,17 @@ export default function AddBookPage() {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+
+  const reportError = (message: string) => {
+    setError(message);
+    toast.error(message);
+  };
+
+  useEffect(() => {
+    if (!sessionPending && !session) {
+      router.replace(getLoginRedirectUrl("/add-book"));
+    }
+  }, [router, session, sessionPending]);
 
   useEffect(() => {
     if (success) {
@@ -104,14 +114,14 @@ export default function AddBookPage() {
     if (!imageTypes.includes(file.type)) {
       setCoverImage(null);
       event.target.value = "";
-      setError("Choose a JPG, PNG, or WEBP image.");
+      reportError("Choose a JPG, PNG, or WEBP image.");
       return;
     }
 
     if (file.size > maxImageSize) {
       setCoverImage(null);
       event.target.value = "";
-      setError("The cover image must be 5 MB or smaller.");
+      reportError("The cover image must be 5 MB or smaller.");
       return;
     }
 
@@ -132,22 +142,22 @@ export default function AddBookPage() {
       form.publishedYear.trim() === "" ? undefined : Number(form.publishedYear);
 
     if (!title) {
-      setError("Enter the book title.");
+      reportError("Enter the book title.");
       return;
     }
 
     if (!author) {
-      setError("Enter the author’s name.");
+      reportError("Enter the author’s name.");
       return;
     }
 
     if (!form.category) {
-      setError("Choose a book category.");
+      reportError("Choose a book category.");
       return;
     }
 
     if (!Number.isInteger(totalCopies) || totalCopies < 1) {
-      setError("Total copies must be a whole number of at least 1.");
+      reportError("Total copies must be a whole number of at least 1.");
       return;
     }
 
@@ -156,7 +166,7 @@ export default function AddBookPage() {
       availableCopies < 0 ||
       availableCopies > totalCopies
     ) {
-      setError(
+      reportError(
         `Available copies must be a whole number between 0 and ${totalCopies}.`
       );
       return;
@@ -168,7 +178,7 @@ export default function AddBookPage() {
         publishedYear < 0 ||
         publishedYear > new Date().getFullYear())
     ) {
-      setError("Enter a valid published year.");
+      reportError("Enter a valid published year.");
       return;
     }
 
@@ -197,12 +207,13 @@ export default function AddBookPage() {
       });
 
       setSuccess(true);
+      toast.success("Book added successfully.");
     } catch (submitError) {
-      setError(
+      const message =
         submitError instanceof Error
           ? submitError.message
-          : "Unable to add this book. Please try again."
-      );
+          : "Unable to add this book. Please try again.";
+      reportError(message);
     } finally {
       setUploadingImage(false);
       setSubmitting(false);
@@ -221,7 +232,7 @@ export default function AddBookPage() {
               Log in to add a book to BookNook.
             </p>
             <Link
-              href="/login"
+              href={getLoginRedirectUrl("/add-book")}
               className="mt-6 inline-block rounded-lg bg-amber-700 px-6 py-3 font-semibold text-white hover:bg-amber-800"
             >
               Log In
@@ -281,6 +292,31 @@ export default function AddBookPage() {
           onSubmit={handleSubmit}
           className="space-y-7 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-8"
         >
+          <div className="grid gap-5 rounded-xl bg-amber-50 p-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="contributor-name" className="mb-2 block text-sm font-medium text-gray-800">
+                Your Name
+              </label>
+              <input
+                id="contributor-name"
+                value={session.user.name || ""}
+                readOnly
+                className="w-full rounded-lg border border-amber-100 bg-white px-4 py-3 text-gray-600"
+              />
+            </div>
+            <div>
+              <label htmlFor="contributor-email" className="mb-2 block text-sm font-medium text-gray-800">
+                Your Email
+              </label>
+              <input
+                id="contributor-email"
+                value={session.user.email || ""}
+                readOnly
+                className="w-full rounded-lg border border-amber-100 bg-white px-4 py-3 text-gray-600"
+              />
+            </div>
+          </div>
+
           <div className="grid gap-5 md:grid-cols-2">
             <div>
               <label

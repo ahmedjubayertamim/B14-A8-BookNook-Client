@@ -20,6 +20,8 @@ export interface Book {
   totalCopies: number;
   availableCopies: number;
   createdBy?: string;
+  createdByName?: string;
+  createdByEmail?: string;
   createdAt?: string;
 }
 
@@ -90,9 +92,14 @@ async function request<T>(
 
 export async function getBooks(
   search = "",
-  category = ""
+  category = "",
+  page = 1,
+  limit = 10
 ) {
   const params = new URLSearchParams();
+
+  params.set("page", String(page));
+  params.set("limit", String(limit));
 
   if (search.trim()) {
     params.set("search", search.trim());
@@ -237,12 +244,15 @@ export interface Borrow {
   userId: string;
   bookId: string;
   bookTitle: string;
+  bookImage?: string;
+  userEmail?: string;
 
   studentName?: string;
   studentEmail?: string;
 
   status: "borrowed" | "returned";
   borrowedAt: string;
+  returnDate?: string;
   returnedAt: string | null;
 }
 
@@ -260,12 +270,12 @@ export interface BorrowListResponse {
 
 // Borrow a book
 
-export async function borrowBook(bookId: string) {
+export async function borrowBook(bookId: string, returnDate: string) {
   return request<ApiResponse<Borrow>>(
     "/api/borrows",
     {
       method: "POST",
-      body: JSON.stringify({ bookId }),
+      body: JSON.stringify({ bookId, returnDate }),
     },
     true
   );

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 
 import { authClient } from "@/lib/auth-client";
+import { getLoginRedirectUrl } from "@/lib/auth-navigation";
 import { getBooks } from "@/lib/book-api";
 
 export default function AdminDashboard() {
@@ -33,7 +34,7 @@ export default function AdminDashboard() {
     if (isPending) return;
 
     if (!session) {
-      router.replace("/login");
+      router.replace(getLoginRedirectUrl("/admin"));
       return;
     }
 

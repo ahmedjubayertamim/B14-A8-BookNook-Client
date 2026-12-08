@@ -43,7 +43,7 @@ export default function AuthCheckPage() {
       </h1>
 
       <p className="mt-3 text-gray-600">
-        Verify the logged-in user's JWT and role.
+        Verify the logged-in user&apos;s JWT and role.
       </p>
 
       <button

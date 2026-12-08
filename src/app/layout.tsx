@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/Shared/Navbar";
+import SiteFooter from "@/components/Shared/SiteFooter";
+import { Toaster } from "sonner";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -17,7 +19,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: {
     default: "BookNook | Your Online Library",
-    template: "%s | BookNook",
+    template: "BookNook | %s",
   },
   description:
     "Discover, explore, borrow, and manage your favourite books with BookNook, your online library.",
@@ -36,6 +38,8 @@ export default function RootLayout({
       <body className="flex min-h-full flex-col">
         <Navbar />
         {children}
+        <SiteFooter />
+        <Toaster position="bottom-right" richColors closeButton />
       </body>
     </html>
   );

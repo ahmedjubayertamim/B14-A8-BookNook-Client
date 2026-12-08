@@ -17,6 +17,9 @@ import {
 } from "lucide-react";
 
 import { authClient } from "@/lib/auth-client";
+import { getLoginRedirectUrl } from "@/lib/auth-navigation";
+import ConfirmDialog from "@/components/Shared/ConfirmDialog";
+import { toast } from "sonner";
 import {
   Book,
   getMyBooks,
@@ -36,6 +39,7 @@ export default function MyBooksPage() {
 
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [bookToDelete, setBookToDelete] = useState<Book | null>(null);
 
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -45,9 +49,6 @@ export default function MyBooksPage() {
 
   const loadBooks = useCallback(async () => {
     try {
-      setLoading(true);
-      setError("");
-
       const response = await getMyBooks(page, limit);
 
       setBooks(response.data.books);
@@ -68,12 +69,34 @@ export default function MyBooksPage() {
     if (isPending) return;
 
     if (!session) {
-      router.replace("/login");
+      router.replace(getLoginRedirectUrl("/my-books"));
       return;
     }
 
-    void loadBooks();
-  }, [session, isPending, router, loadBooks]);
+    let active = true;
+    getMyBooks(page, limit)
+      .then((response) => {
+        if (!active) return;
+        setBooks(response.data.books);
+        setTotal(response.data.total);
+        setTotalPages(response.data.totalPages || 1);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Failed to load your books."
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [session, isPending, router, page, limit]);
 
   const filteredBooks = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -93,12 +116,6 @@ export default function MyBooksPage() {
   }, [books, search]);
 
   const handleDelete = async (book: Book) => {
-    const confirmed = window.confirm(
-      `Are you sure you want to delete "${book.title}"?`
-    );
-
-    if (!confirmed) return;
-
     try {
       setDeletingId(book._id);
       setError("");
@@ -106,19 +123,22 @@ export default function MyBooksPage() {
 
       await deleteBook(book._id);
 
+      setBookToDelete(null);
       setMessage("Book deleted successfully.");
+      toast.success("Book deleted successfully.");
 
       if (books.length === 1 && page > 1) {
+        setLoading(true);
         setPage((previous) => previous - 1);
       } else {
+        setLoading(true);
         await loadBooks();
       }
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Failed to delete book."
-      );
+      const errorMessage =
+        err instanceof Error ? err.message : "Failed to delete book.";
+      setError(errorMessage);
+      toast.error(errorMessage);
     } finally {
       setDeletingId(null);
     }
@@ -317,7 +337,7 @@ export default function MyBooksPage() {
 
                       <button
                         type="button"
-                        onClick={() => void handleDelete(book)}
+                        onClick={() => setBookToDelete(book)}
                         disabled={deletingId === book._id}
                         className="flex items-center justify-center gap-2 rounded-lg border border-red-200 px-3 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50"
                       >
@@ -340,7 +360,10 @@ export default function MyBooksPage() {
                 <button
                   type="button"
                   disabled={page <= 1}
-                  onClick={() => setPage((p) => p - 1)}
+                  onClick={() => {
+                    setLoading(true);
+                    setPage((p) => p - 1);
+                  }}
                   className="rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   Previous
@@ -353,7 +376,10 @@ export default function MyBooksPage() {
                 <button
                   type="button"
                   disabled={page >= totalPages}
-                  onClick={() => setPage((p) => p + 1)}
+                  onClick={() => {
+                    setLoading(true);
+                    setPage((p) => p + 1);
+                  }}
                   className="rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   Next
@@ -363,6 +389,17 @@ export default function MyBooksPage() {
           </>
         )}
       </div>
+      {bookToDelete && (
+        <ConfirmDialog
+          title="Delete this book?"
+          message={`Are you sure you want to delete "${bookToDelete.title}"? This action cannot be undone.`}
+          confirmLabel="Delete Book"
+          destructive
+          busy={deletingId === bookToDelete._id}
+          onCancel={() => setBookToDelete(null)}
+          onConfirm={() => void handleDelete(bookToDelete)}
+        />
+      )}
     </main>
   );
 }

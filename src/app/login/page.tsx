@@ -18,6 +18,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
+import { getPostLoginPath } from "@/lib/auth-navigation";
+import { toast } from "sonner";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -47,15 +49,19 @@ export default function LoginPage() {
 
       if (error) {
         setErrorMessage(error.message || "Login failed.");
+        toast.error(error.message || "Login failed.");
         return;
       }
 
       if (data) {
-        router.push("/");
+        const destination = getPostLoginPath();
+        toast.success("You are now signed in.");
+        router.replace(destination);
         router.refresh();
       }
     } catch {
       setErrorMessage("Something went wrong. Please try again.");
+      toast.error("Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -68,15 +74,17 @@ export default function LoginPage() {
     try {
       const { error } = await authClient.signIn.social({
         provider: "google",
-        callbackURL: "/",
+        callbackURL: getPostLoginPath(),
       });
 
       if (error) {
         setErrorMessage(error.message || "Google login failed.");
+        toast.error(error.message || "Google login failed.");
         setGoogleLoading(false);
       }
     } catch {
       setErrorMessage("Unable to connect with Google.");
+      toast.error("Unable to connect with Google.");
       setGoogleLoading(false);
     }
   };

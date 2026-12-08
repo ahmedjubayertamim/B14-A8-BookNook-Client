@@ -1,8 +1,24 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "swiper/css";
+@import "swiper/css/pagination";
 
 @custom-variant dark (&:is(.dark *));
+
+.booknook-home-swiper .swiper-pagination {
+  bottom: 1.25rem !important;
+}
+
+.booknook-home-swiper .swiper-pagination-bullet {
+  background: white;
+  opacity: 0.55;
+}
+
+.booknook-home-swiper .swiper-pagination-bullet-active {
+  background: #fde68a;
+  opacity: 1;
+}
 
 @theme inline {
   --color-background: var(--background);

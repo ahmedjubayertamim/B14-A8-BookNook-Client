@@ -4,6 +4,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
+import { toast } from "sonner";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -21,6 +22,7 @@ export default function ForgotPasswordPage() {
     const normalizedEmail = email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       setError("Enter a valid email address.");
+      toast.error("Enter a valid email address.");
       return;
     }
 
@@ -36,13 +38,18 @@ export default function ForgotPasswordPage() {
         setError(
           "We could not send a reset link right now. Please try again later."
         );
+        toast.error("We could not send a reset link right now. Please try again later.");
       } else {
         setMessage(
+          "If an account exists with this email, a password reset link will be sent."
+        );
+        toast.success(
           "If an account exists with this email, a password reset link will be sent."
         );
       }
     } catch {
       setError("Something went wrong. Please try again.");
+      toast.error("Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }

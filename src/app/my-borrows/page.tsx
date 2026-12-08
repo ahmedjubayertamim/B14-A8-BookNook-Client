@@ -14,6 +14,10 @@ import {
 } from "lucide-react";
 
 import { authClient } from "@/lib/auth-client";
+import { getLoginRedirectUrl } from "@/lib/auth-navigation";
+import ConfirmDialog from "@/components/Shared/ConfirmDialog";
+import Image from "next/image";
+import { toast } from "sonner";
 import {
   getMyBorrows,
   returnBook,
@@ -30,15 +34,13 @@ export default function MyBorrowsPage() {
   const [returningId, setReturningId] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [borrowToReturn, setBorrowToReturn] = useState<string | null>(null);
 
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
   const loadBorrows = useCallback(async () => {
     try {
-      setLoading(true);
-      setError("");
-
       const response = await getMyBorrows(page, 10);
 
       setBorrows(response.data.borrows);
@@ -58,20 +60,35 @@ export default function MyBorrowsPage() {
     if (isPending) return;
 
     if (!session) {
-      router.replace("/login");
+      router.replace(getLoginRedirectUrl("/my-borrows"));
       return;
     }
 
-    void loadBorrows();
-  }, [session, isPending, router, loadBorrows]);
+    let active = true;
+    getMyBorrows(page, 10)
+      .then((response) => {
+        if (!active) return;
+        setBorrows(response.data.borrows);
+        setTotalPages(response.data.totalPages || 1);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Failed to load borrowing history."
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [session, isPending, router, page]);
 
   const handleReturn = async (id: string) => {
-    const confirmed = window.confirm(
-      "Are you sure you want to return this book?"
-    );
-
-    if (!confirmed) return;
-
     try {
       setReturningId(id);
       setError("");
@@ -79,15 +96,16 @@ export default function MyBorrowsPage() {
 
       await returnBook(id);
 
+      setBorrowToReturn(null);
       setMessage("Book returned successfully.");
+      toast.success("Book returned successfully.");
 
       await loadBorrows();
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Failed to return book."
-      );
+      const errorMessage =
+        err instanceof Error ? err.message : "Failed to return book.";
+      setError(errorMessage);
+      toast.error(errorMessage);
     } finally {
       setReturningId("");
     }
@@ -210,11 +228,19 @@ export default function MyBorrowsPage() {
                   >
                     <div className="flex items-start gap-4">
 
-                      <div className="flex h-16 w-14 shrink-0 items-center justify-center rounded-lg bg-orange-50">
-                        <BookOpen
-                          size={28}
-                          className="text-orange-600"
-                        />
+                      <div className="relative flex h-20 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-orange-50">
+                        {borrow.bookImage ? (
+                          <Image
+                            src={borrow.bookImage}
+                            alt={borrow.bookTitle}
+                            fill
+                            unoptimized
+                            sizes="64px"
+                            className="object-cover"
+                          />
+                        ) : (
+                          <BookOpen size={28} className="text-orange-600" />
+                        )}
                       </div>
 
                       <div>
@@ -230,6 +256,13 @@ export default function MyBorrowsPage() {
                             borrow.borrowedAt
                           ).toLocaleDateString()}
                         </p>
+
+                        {borrow.returnDate && (
+                          <p className="mt-1 text-sm text-gray-500">
+                            Return by:{" "}
+                            {new Date(borrow.returnDate).toLocaleDateString()}
+                          </p>
+                        )}
 
                         {borrow.returnedAt && (
                           <p className="mt-1 text-sm text-gray-500">
@@ -256,9 +289,7 @@ export default function MyBorrowsPage() {
 
                     {borrow.status === "borrowed" && (
                       <button
-                        onClick={() =>
-                          handleReturn(borrow._id)
-                        }
+                        onClick={() => setBorrowToReturn(borrow._id)}
                         disabled={returningId === borrow._id}
                         className="flex items-center justify-center gap-2 rounded-lg bg-gray-900 px-5 py-3 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-50"
                       >
@@ -282,7 +313,10 @@ export default function MyBorrowsPage() {
               <div className="flex items-center justify-between border-t px-6 py-4">
 
                 <button
-                  onClick={() => setPage((p) => p - 1)}
+                  onClick={() => {
+                    setLoading(true);
+                    setPage((p) => p - 1);
+                  }}
                   disabled={page <= 1 || loading}
                   className="flex items-center gap-2 rounded-lg border px-4 py-2 text-sm disabled:opacity-40"
                 >
@@ -295,7 +329,10 @@ export default function MyBorrowsPage() {
                 </span>
 
                 <button
-                  onClick={() => setPage((p) => p + 1)}
+                  onClick={() => {
+                    setLoading(true);
+                    setPage((p) => p + 1);
+                  }}
                   disabled={page >= totalPages || loading}
                   className="flex items-center gap-2 rounded-lg border px-4 py-2 text-sm disabled:opacity-40"
                 >
@@ -309,6 +346,16 @@ export default function MyBorrowsPage() {
         </div>
 
       </div>
+      {borrowToReturn && (
+        <ConfirmDialog
+          title="Return this book?"
+          message="Confirm that you are returning this book to the library."
+          confirmLabel="Return Book"
+          busy={returningId === borrowToReturn}
+          onCancel={() => setBorrowToReturn(null)}
+          onConfirm={() => void handleReturn(borrowToReturn)}
+        />
+      )}
     </main>
   );
 }

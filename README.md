@@ -2,6 +2,8 @@
 
 BookNook is a small online library for discovering books, managing a personal collection, and borrowing available titles.
 
+**Live website:** https://booknook-client-steel.vercel.app/
+
 ## Features
 
 - Browse, search, and filter books by category.
@@ -9,10 +11,14 @@ BookNook is a small online library for discovering books, managing a personal co
 - Add books with authenticated cover-image upload.
 - Manage books you have added, including editing and deletion.
 - Borrow available books, view borrowing history, and return books.
+- Set a return date for each borrowing, up to 30 days from the borrow date.
 - Use Better Auth email/password and Google sign-in.
 - Request a password reset by email.
 - Admin dashboard and borrowing-record management.
 - Responsive interface built with Next.js, TypeScript, and Tailwind CSS.
+- A three-slide featured carousel and a live section for the six newest arrivals.
+- Custom success/error toasts, confirmation dialogs, and responsive navigation.
+- A shared contact footer and route-specific page titles.
 
 ## Repositories
 
@@ -56,7 +62,7 @@ Never prefix secrets with `NEXT_PUBLIC_` or commit real environment values. Conf
 
 The production frontend origin must match the backend `CLIENT_URL`, and `NEXT_PUBLIC_API_URL` must point to the deployed backend. Configure MongoDB network access for the deployed services. Set ImgBB credentials on the backend for cover uploads.
 
-No live website URL is currently configured or verified.
+The production frontend is available at [BookNook](https://booknook-client-steel.vercel.app/). The API health endpoint is available at [BookNook Server](https://booknook-server-beta-beryl.vercel.app/health).
 
 ## Checks
 
