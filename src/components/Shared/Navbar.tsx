@@ -13,6 +13,7 @@ import {
   Library,
   PlusCircle,
   BookMarked,
+  Link2,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,8 @@ export default function Navbar() {
   const { data: session, isPending } = authClient.useSession();
 
   const [profileOpen, setProfileOpen] = useState(false);
+  const [linkingGoogle, setLinkingGoogle] = useState(false);
+  const [linkGoogleError, setLinkGoogleError] = useState("");
 
   const user = session?.user;
 
@@ -50,6 +53,31 @@ export default function Navbar() {
     setProfileOpen(false);
     router.push("/");
     router.refresh();
+  };
+
+  const handleLinkGoogle = async () => {
+    setLinkingGoogle(true);
+    setLinkGoogleError("");
+
+    try {
+      const { error } = await authClient.linkSocial({
+        provider: "google",
+        callbackURL: `${window.location.origin}/?googleLinked=success`,
+        errorCallbackURL: `${window.location.origin}/?googleLinkError=failed`,
+      });
+
+      if (error) {
+        setLinkGoogleError(
+          "Google could not be linked. Sign in again and retry."
+        );
+        setLinkingGoogle(false);
+      }
+    } catch {
+      setLinkGoogleError(
+        "Google could not be linked. Sign in again and retry."
+      );
+      setLinkingGoogle(false);
+    }
   };
 
   const userInitial =
@@ -148,6 +176,22 @@ export default function Navbar() {
                     <User size={17} />
                     My Profile
                   </Link>
+
+                  <button
+                    type="button"
+                    onClick={handleLinkGoogle}
+                    disabled={linkingGoogle}
+                    className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                  >
+                    <Link2 size={17} />
+                    {linkingGoogle ? "Connecting Google..." : "Link Google Account"}
+                  </button>
+
+                  {linkGoogleError && (
+                    <p role="alert" className="px-3 py-2 text-xs text-red-600">
+                      {linkGoogleError}
+                    </p>
+                  )}
 
                   <button
                     type="button"
@@ -262,6 +306,24 @@ export default function Navbar() {
                         </div>
 
                       </div>
+
+                      <Button
+                        variant="outline"
+                        onClick={handleLinkGoogle}
+                        disabled={linkingGoogle}
+                        className="justify-start gap-2"
+                      >
+                        <Link2 size={16} />
+                        {linkingGoogle
+                          ? "Connecting Google..."
+                          : "Link Google Account"}
+                      </Button>
+
+                      {linkGoogleError && (
+                        <p role="alert" className="text-sm text-red-600">
+                          {linkGoogleError}
+                        </p>
+                      )}
 
                       <Button
                         variant="outline"

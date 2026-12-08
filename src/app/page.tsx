@@ -1,5 +1,6 @@
 
 import Link from "next/link";
+import { Suspense } from "react";
 import {
   ArrowRight,
   BookOpen,
@@ -7,6 +8,7 @@ import {
   Library,
   Search,
 } from "lucide-react";
+import OAuthFeedback from "@/components/Shared/OAuthFeedback";
 
 const categories = [
   "Fiction",
@@ -38,6 +40,10 @@ const features = [
 export default function Home() {
   return (
     <main className="min-h-screen bg-[#faf9f6] text-gray-900">
+      <Suspense fallback={null}>
+        <OAuthFeedback />
+      </Suspense>
+
       {/* Hero Section */}
       <section className="mx-auto max-w-7xl px-6 py-20 md:py-28">
         <div className="grid items-center gap-12 md:grid-cols-2">
